@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>U.S. Airline Capacity &amp; Traffic Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+  :root { color-scheme: light; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f5f7fa; color: #1a2027; margin: 0; padding: 24px 32px 48px;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .subtitle { color: #5b6675; font-size: 14px; margin-bottom: 24px; }
+  .kpi-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+  .kpi-card {
+    background: white; border-radius: 10px; padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); flex: 1; min-width: 180px;
+  }
+  .kpi-value { font-size: 26px; font-weight: 700; color: #0e5c8c; }
+  .kpi-label { font-size: 13px; color: #5b6675; margin-top: 4px; }
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .chart-card { background: white; border-radius: 10px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .full-width { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
+  th { color: #5b6675; font-weight: 600; }
+  .footer-note { margin-top: 28px; font-size: 12px; color: #8a93a3; line-height: 1.6; }
+  @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+  <h1>U.S. Airline Capacity &amp; Traffic Dashboard</h1>
+  <div class="subtitle">
+    BTS T-100 Segment Summary by Carrier &mdash; 10 largest U.S. mainline passenger carriers, Jan 2019-Apr 2026
+    &middot; Self-directed portfolio project, not employer work
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-value">10</div><div class="kpi-label">Major U.S. carriers analyzed (876 monthly records)</div></div>
+    <div class="kpi-card"><div class="kpi-value">+6.5%</div><div class="kpi-label">2025 departures vs. pre-pandemic 2019</div></div>
+    <div class="kpi-card"><div class="kpi-value">83.0% &rarr; 79.7%</div><div class="kpi-label">Industry avg load factor, 2019 vs. 2025</div></div>
+    <div class="kpi-card"><div class="kpi-value">8.6 pts</div><div class="kpi-label">Load factor spread: Delta (highest) vs. Southwest (lowest), 2025</div></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card full-width"><div id="chart-yearly" style="height:360px;"></div></div>
+    <div class="chart-card"><div id="chart-carrier-pax" style="height:360px;"></div></div>
+    <div class="chart-card"><div id="chart-intl-share" style="height:360px;"></div></div>
+    <div class="chart-card full-width"><div id="chart-seasonality" style="height:340px;"></div></div>
+    <div class="chart-card full-width">
+      <h3 style="margin:6px 0 12px 8px; font-size:15px;">Carrier scorecard - full year 2025</h3>
+      <table id="carrier-table">
+        <thead><tr><th>Carrier</th><th>Departures</th><th>Passengers</th><th>Avg Load Factor</th><th>International Pax Share</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer-note">
+    Data source: BTS (Bureau of Transportation Statistics), T-100 Segment Summary by
+    Carrier (dataset q4tb-tbff), pulled live from data.bts.gov. Covers scheduled-service
+    capacity and traffic (departures, passengers, seats, load factor) - not flight-level
+    delay-minutes data. This is a self-directed portfolio project built on public BTS
+    data for job-search purposes &mdash; it does not represent any employer's work or
+    proprietary analysis. Full methodology in the repo README.
+  </div>
+
+<script>
+const yearly = [
+  {"year": 2019, "departures": 5638554, "passengers": 765394640, "avg_load_factor": 83.0},
+  {"year": 2020, "departures": 3213650, "passengers": 299131164, "avg_load_factor": 52.8},
+  {"year": 2021, "departures": 4337958, "passengers": 545199154, "avg_load_factor": 72.2},
+  {"year": 2022, "departures": 5319508, "passengers": 730919000, "avg_load_factor": 81.2},
+  {"year": 2023, "departures": 5935864, "passengers": 819120447, "avg_load_factor": 81.4},
+  {"year": 2024, "departures": 6046753, "passengers": 842979828, "avg_load_factor": 81.1},
+  {"year": 2025, "departures": 6003350, "passengers": 820463064, "avg_load_factor": 79.7}
+];
+
+const carrier2025 = [
+  {"carrier": "Southwest", "departures": 1415926, "passengers": 169856803, "avg_load_factor": 74.3},
+  {"carrier": "American", "departures": 1175237, "passengers": 166914505, "avg_load_factor": 81.8},
+  {"carrier": "Delta", "departures": 1172843, "passengers": 166269506, "avg_load_factor": 82.9},
+  {"carrier": "United", "departures": 1013913, "passengers": 146324281, "avg_load_factor": 81.3},
+  {"carrier": "JetBlue", "departures": 310111, "passengers": 39482194, "avg_load_factor": 80.4},
+  {"carrier": "Alaska", "departures": 271932, "passengers": 35933666, "avg_load_factor": 80.1},
+  {"carrier": "Frontier", "departures": 205620, "passengers": 33200347, "avg_load_factor": 77.2},
+  {"carrier": "Spirit", "departures": 215836, "passengers": 32030129, "avg_load_factor": 76.9},
+  {"carrier": "Allegiant", "departures": 132020, "passengers": 18866878, "avg_load_factor": 81.2},
+  {"carrier": "Hawaiian", "departures": 89912, "passengers": 11584755, "avg_load_factor": 80.8}
+];
+
+const intlShare2025 = [
+  {"carrier": "JetBlue", "intl_pct": 27.6},
+  {"carrier": "United", "intl_pct": 24.8},
+  {"carrier": "American", "intl_pct": 20.9},
+  {"carrier": "Delta", "intl_pct": 16.5},
+  {"carrier": "Spirit", "intl_pct": 10.5},
+  {"carrier": "Hawaiian", "intl_pct": 8.6},
+  {"carrier": "Alaska", "intl_pct": 7.6},
+  {"carrier": "Frontier", "intl_pct": 4.6},
+  {"carrier": "Southwest", "intl_pct": 2.4},
+  {"carrier": "Allegiant", "intl_pct": 0.2}
+];
+
+const seasonality = [
+  {"month": "Jan", "avg_load_factor": 72.6}, {"month": "Feb", "avg_load_factor": 75.1},
+  {"month": "Mar", "avg_load_factor": 76.2}, {"month": "Apr", "avg_load_factor": 71.6},
+  {"month": "May", "avg_load_factor": 75.9}, {"month": "Jun", "avg_load_factor": 80.5},
+  {"month": "Jul", "avg_load_factor": 80.4}, {"month": "Aug", "avg_load_factor": 76.8},
+  {"month": "Sep", "avg_load_factor": 74.5}, {"month": "Oct", "avg_load_factor": 77.2},
+  {"month": "Nov", "avg_load_factor": 75.6}, {"month": "Dec", "avg_load_factor": 77.1}
+];
+
+Plotly.newPlot('chart-yearly', [
+  {
+    x: yearly.map(d=>d.year), y: yearly.map(d=>d.departures/1e6),
+    type:'bar', name: 'Departures (M)', marker:{color:'#0e5c8c'}, yaxis:'y'
+  },
+  {
+    x: yearly.map(d=>d.year), y: yearly.map(d=>d.avg_load_factor),
+    type:'scatter', mode:'lines+markers', name: 'Avg load factor (%)',
+    line:{color:'#e07a1f', width:3}, yaxis:'y2'
+  }
+], {
+  title: 'Industry-wide departures & load factor, 2019-2025 (COVID collapse & recovery)',
+  yaxis: {title: 'Departures (millions)'},
+  yaxis2: {title: 'Avg load factor (%)', overlaying:'y', side:'right', range:[0,100]},
+  legend: {orientation:'h', y:-0.2},
+  margin: {t:40,b:60}
+}, {responsive:true, displayModeBar:false});
+
+Plotly.newPlot('chart-carrier-pax', [{
+  x: carrier2025.map(d=>d.carrier), y: carrier2025.map(d=>d.passengers/1e6),
+  type:'bar', marker:{color:'#0e5c8c'}
+}], {
+  title: '2025 passengers by carrier (M)',
+  yaxis: {title: 'Passengers (millions)'},
+  margin: {t:40,b:80}
+}, {responsive:true, displayModeBar:false});
+
+Plotly.newPlot('chart-intl-share', [{
+  x: intlShare2025.map(d=>d.carrier), y: intlShare2025.map(d=>d.intl_pct),
+  type:'bar', marker:{color:'#e07a1f'}
+}], {
+  title: '2025 international passenger share by carrier (%)',
+  yaxis: {title: '% international'},
+  margin: {t:40,b:80}
+}, {responsive:true, displayModeBar:false});
+
+Plotly.newPlot('chart-seasonality', [{
+  x: seasonality.map(d=>d.month), y: seasonality.map(d=>d.avg_load_factor),
+  type:'scatter', mode:'lines+markers', line:{color:'#0e5c8c', width:3}, fill:'tozeroy',
+  fillcolor:'rgba(14,92,140,0.1)'
+}], {
+  title: 'Seasonality: avg load factor by calendar month (all carriers, 2019-2026)',
+  yaxis: {title: 'Avg load factor (%)', range:[60,90]},
+  margin: {t:40,b:50}
+}, {responsive:true, displayModeBar:false});
+
+const ctbody = document.querySelector('#carrier-table tbody');
+carrier2025.forEach(row => {
+  const intl = intlShare2025.find(d => d.carrier === row.carrier);
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${row.carrier}</td><td>${row.departures.toLocaleString()}</td><td>${row.passengers.toLocaleString()}</td><td>${row.avg_load_factor.toFixed(1)}%</td><td>${intl ? intl.intl_pct.toFixed(1) : '-'}%</td>`;
+  ctbody.appendChild(tr);
+});
+</script>
+</body>
+</html>
